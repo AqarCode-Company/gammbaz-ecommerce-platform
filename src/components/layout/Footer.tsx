@@ -1,6 +1,4 @@
-import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check } from 'lucide-react';
 import { useStore } from '../../store/useStore.ts';
 import { TRANSLATIONS } from '../../i18n/translations.ts';
 import { useFormatPrice } from '../../lib/currency.ts';
@@ -14,43 +12,6 @@ export function Footer() {
   const { egpPerUsd } = useFormatPrice();
   const t = TRANSLATIONS[lang].footer;
   const nav = TRANSLATIONS[lang].nav;
-
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [consent, setConsent] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
-  const [feedback, setFeedback] = useState('');
-
-  const handleSubscribe = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !consent) {
-      setStatus('error');
-      setFeedback('Please enter your email and accept privacy consent.');
-      return;
-    }
-    setStatus('submitting');
-    try {
-      const res = await fetch('/api/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), name: name.trim(), consent }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatus('error');
-        setFeedback(data.error || 'Unable to subscribe.');
-        return;
-      }
-      setStatus('success');
-      setFeedback(data.message || 'Subscribed to GAMMBAZ releases.');
-      setEmail('');
-      setName('');
-      setConsent(false);
-    } catch {
-      setStatus('error');
-      setFeedback('Network error. Please try again.');
-    }
-  };
 
   return (
     <footer className="bg-[#141413] dark:bg-[#0B0B0A] text-[#F8F8F6] border-t border-[#2A2926] dark:border-[#2D2B27]">
@@ -106,54 +67,7 @@ export function Footer() {
             <p className="text-sm text-[#B8B4AC] leading-relaxed">
               {t.newsletterBody}
             </p>
-            <form onSubmit={handleSubscribe} className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="First name (optional)"
-                  aria-label="First name"
-                  className="rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder:text-[#8E8A82] focus:outline-none focus:border-[#C49A6C] focus:ring-2 focus:ring-[#C49A6C]/20 transition-all"
-                />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email address"
-                  aria-label="Email address"
-                  className="rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder:text-[#8E8A82] focus:outline-none focus:border-[#C49A6C] focus:ring-2 focus:ring-[#C49A6C]/20 transition-all"
-                />
-              </div>
-              <label className="flex items-start gap-2.5 text-xs text-[#B8B4AC] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 rounded accent-[#C49A6C]"
-                />
-                <span>{t.consent}</span>
-              </label>
-              <button
-                type="submit"
-                disabled={status === 'submitting'}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white text-[#141413] text-xs font-semibold uppercase tracking-wider hover:bg-[#C49A6C] hover:text-[#141413] transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <span>{status === 'submitting' ? t.subscribing : t.subscribe}</span>
-                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
-              </button>
-              {feedback && (
-                <p
-                  className={`text-xs flex items-center gap-1.5 ${
-                    status === 'success' ? 'text-[#D4E2C8]' : 'text-[#F0B8B0]'
-                  }`}
-                >
-                  {status === 'success' && <Check className="w-3.5 h-3.5" />}
-                  <span>{feedback}</span>
-                </p>
-              )}
-            </form>
+            <p className="text-xs text-[#B8B4AC]">{lang === 'ar' ? 'الاشتراك غير متاح في النسخة التجريبية.' : 'Newsletter sign-up is not available in this preview.'}</p>
           </div>
         </div>
 

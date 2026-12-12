@@ -17,10 +17,8 @@ import {
 } from 'firebase/firestore';
 import {
   auth,
-  db,
+  getFirebaseDb,
   handleFirestoreError,
-  OperationType,
-  ADMIN_BOOTSTRAP_EMAIL,
 } from '../lib/firebase.ts';
 import {
   INITIAL_COLLECTIONS,
@@ -48,12 +46,10 @@ function toIso(val: unknown): string {
   return new Date().toISOString();
 }
 
-export async function checkIsAdmin(uid: string, email?: string | null, emailVerified?: boolean): Promise<boolean> {
-  if (emailVerified && email === ADMIN_BOOTSTRAP_EMAIL) {
-    return true;
-  }
+export async function checkIsAdmin(uid: string, emailVerified: boolean): Promise<boolean> {
+  if (!emailVerified) return false;
   try {
-    const snap = await getDoc(doc(db, 'admins', uid));
+    const snap = await getDoc(doc(getFirebaseDb(), 'admins', uid));
     return snap.exists();
   } catch {
     return false;
@@ -61,11 +57,10 @@ export async function checkIsAdmin(uid: string, email?: string | null, emailVeri
 }
 
 export async function syncUserProfile(): Promise<UserProfile | null> {
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
   if (!user) return null;
-  const userPath = `users/${user.uid}`;
   try {
-    const ref = doc(db, 'users', user.uid);
+    const ref = doc(getFirebaseDb(), 'users', user.uid);
     const existing = await getDoc(ref);
     if (!existing.exists()) {
       const payload = {
@@ -95,7 +90,7 @@ export async function syncUserProfile(): Promise<UserProfile | null> {
       role: 'customer',
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, userPath);
+    handleFirestoreError(error);
   }
 }
 
@@ -105,11 +100,10 @@ export async function updateCustomerProfile(updates: {
   city: string;
   addressLine: string;
 }): Promise<void> {
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
   if (!user) throw new Error('Sign in required.');
-  const path = `users/${user.uid}`;
   try {
-    await updateDoc(doc(db, 'users', user.uid), {
+    await updateDoc(doc(getFirebaseDb(), 'users', user.uid), {
       displayName: updates.displayName.trim().slice(0, 120),
       phone: updates.phone.trim().slice(0, 30),
       city: updates.city.trim().slice(0, 80),
@@ -117,15 +111,15 @@ export async function updateCustomerProfile(updates: {
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function fetchCatalogProducts(includeUnpublished = false): Promise<Product[]> {
   try {
     const q = includeUnpublished
-      ? query(collection(db, 'products'), limit(100))
-      : query(collection(db, 'products'), where('published', '==', true), limit(100));
+      ? query(collection(getFirebaseDb(), 'products'), limit(100))
+      : query(collection(getFirebaseDb(), 'products'), where('published', '==', true), limit(100));
     const snap = await getDocs(q);
     if (snap.empty && !includeUnpublished) {
       return INITIAL_PRODUCTS;
@@ -167,7 +161,7 @@ export async function fetchCatalogProducts(includeUnpublished = false): Promise<
 
 export async function fetchCollections(): Promise<Collection[]> {
   try {
-    const q = query(collection(db, 'collections'), orderBy('displayOrder', 'asc'), limit(30));
+    const q = query(collection(getFirebaseDb(), 'collections'), orderBy('displayOrder', 'asc'), limit(30));
     const snap = await getDocs(q);
     if (snap.empty) {
       return INITIAL_COLLECTIONS;
@@ -180,7 +174,7 @@ export async function fetchCollections(): Promise<Collection[]> {
 
 export async function fetchSiteSettings(): Promise<SiteSettings> {
   try {
-    const snap = await getDoc(doc(db, 'siteSettings', 'store-policies'));
+    const snap = await getDoc(doc(getFirebaseDb(), 'siteSettings', 'store-policies'));
     if (!snap.exists()) return INITIAL_SITE_SETTINGS;
     return snap.data() as SiteSettings;
   } catch {
@@ -192,7 +186,7 @@ export async function validateCouponCode(code: string): Promise<CouponRecord | n
   const clean = code.trim().toUpperCase();
   if (!clean || !/^[A-Z0-9_-]{3,32}$/.test(clean)) return null;
   try {
-    const snap = await getDoc(doc(db, 'coupons', clean));
+    const snap = await getDoc(doc(getFirebaseDb(), 'coupons', clean));
     if (snap.exists()) {
       const c = snap.data() as CouponRecord;
       return c.active ? c : null;
@@ -207,7 +201,7 @@ export async function validateCouponCode(code: string): Promise<CouponRecord | n
 export async function fetchProductReviews(productId: string): Promise<ReviewRecord[]> {
   try {
     const q = query(
-      collection(db, 'reviews'),
+      collection(getFirebaseDb(), 'reviews'),
       where('productId', '==', productId),
       where('approved', '==', true),
       limit(30),
@@ -237,18 +231,17 @@ export async function submitProductReview(input: {
   rating: number;
   comment: string;
 }): Promise<ReviewRecord> {
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
   if (!user) throw new Error('Please sign in with Google to leave a review.');
   const reviewId = `rev-${user.uid.slice(0, 8)}-${Date.now()}`;
-  const path = `reviews/${reviewId}`;
   try {
-    await setDoc(doc(db, 'reviews', reviewId), {
+    await setDoc(doc(getFirebaseDb(), 'reviews', reviewId), {
       productId: input.productId,
       userId: user.uid,
       authorName: input.authorName.trim().slice(0, 80),
       rating: Math.max(1, Math.min(5, Math.round(input.rating))),
       comment: input.comment.trim().slice(0, 800),
-      approved: true,
+      approved: false,
       createdAt: serverTimestamp(),
     });
     return {
@@ -258,32 +251,30 @@ export async function submitProductReview(input: {
       authorName: input.authorName.trim().slice(0, 80),
       rating: Math.max(1, Math.min(5, Math.round(input.rating))),
       comment: input.comment.trim().slice(0, 800),
-      approved: true,
+      approved: false,
       createdAtIso: new Date().toISOString(),
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function fetchUserWishlistIds(): Promise<string[]> {
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
   if (!user) return [];
-  const path = `users/${user.uid}/wishlist`;
   try {
-    const snap = await getDocs(query(collection(db, 'users', user.uid, 'wishlist'), limit(100)));
+    const snap = await getDocs(query(collection(getFirebaseDb(), 'users', user.uid, 'wishlist'), limit(100)));
     return snap.docs.map((d) => d.id);
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function toggleWishlistFirestore(productId: string, add: boolean): Promise<void> {
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
   if (!user) return;
-  const path = `users/${user.uid}/wishlist/${productId}`;
   try {
-    const ref = doc(db, 'users', user.uid, 'wishlist', productId);
+    const ref = doc(getFirebaseDb(), 'users', user.uid, 'wishlist', productId);
     if (add) {
       await setDoc(ref, {
         productId,
@@ -294,117 +285,16 @@ export async function toggleWishlistFirestore(productId: string, add: boolean): 
       await deleteDoc(ref);
     }
   } catch (error) {
-    handleFirestoreError(error, add ? OperationType.CREATE : OperationType.DELETE, path);
-  }
-}
-
-export async function createAuthenticatedOrder(orderInput: {
-  orderNumber: string;
-  customerName: string;
-  customerEmail: string;
-  customerPhone: string;
-  city: string;
-  address: string;
-  notes?: string;
-  paymentMethod: 'cod' | 'paymob_card' | 'fawry';
-  subtotalEgp: number;
-  shippingFeeEgp: number;
-  discountEgp: number;
-  totalEgp: number;
-  couponCode?: string;
-  items: Array<{
-    productId: string;
-    productName: string;
-    sku: string;
-    quantity: number;
-    unitPriceEgp: number;
-  }>;
-}): Promise<OrderRecord> {
-  const user = auth.currentUser;
-  if (!user) throw new Error('Authentication required for account order.');
-  const orderId = orderInput.orderNumber;
-  const path = `orders/${orderId}`;
-  const paymentStatus: PaymentStatus =
-    orderInput.paymentMethod === 'cod' ? 'pending' : 'awaiting_verification';
-
-  try {
-    const batch = writeBatch(db);
-    const orderRef = doc(db, 'orders', orderId);
-    const orderPayload: Record<string, unknown> = {
-      orderNumber: orderInput.orderNumber,
-      userId: user.uid,
-      customerName: orderInput.customerName.trim().slice(0, 120),
-      customerEmail: orderInput.customerEmail.trim().slice(0, 200),
-      customerPhone: orderInput.customerPhone.trim().slice(0, 30),
-      city: orderInput.city.trim().slice(0, 80),
-      address: orderInput.address.trim().slice(0, 350),
-      paymentMethod: orderInput.paymentMethod,
-      paymentStatus,
-      status: 'pending' as OrderStatus,
-      subtotalEgp: orderInput.subtotalEgp,
-      shippingFeeEgp: orderInput.shippingFeeEgp,
-      discountEgp: orderInput.discountEgp,
-      totalEgp: orderInput.totalEgp,
-      itemCount: orderInput.items.reduce((sum, item) => sum + item.quantity, 0),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    if (orderInput.notes && orderInput.notes.trim()) {
-      orderPayload.notes = orderInput.notes.trim().slice(0, 400);
-    }
-    if (orderInput.couponCode) {
-      orderPayload.couponCode = orderInput.couponCode;
-    }
-
-    batch.set(orderRef, orderPayload);
-
-    orderInput.items.forEach((item, index) => {
-      const itemRef = doc(db, 'orders', orderId, 'items', `item-${index + 1}`);
-      batch.set(itemRef, {
-        orderId,
-        productId: item.productId,
-        productName: item.productName.slice(0, 140),
-        sku: item.sku.slice(0, 80),
-        quantity: item.quantity,
-        unitPriceEgp: item.unitPriceEgp,
-      });
-    });
-
-    await batch.commit();
-    return {
-      id: orderId,
-      orderNumber: orderInput.orderNumber,
-      userId: user.uid,
-      customerName: orderInput.customerName,
-      customerEmail: orderInput.customerEmail,
-      customerPhone: orderInput.customerPhone,
-      city: orderInput.city,
-      address: orderInput.address,
-      notes: orderInput.notes,
-      paymentMethod: orderInput.paymentMethod,
-      paymentStatus,
-      status: 'pending',
-      subtotalEgp: orderInput.subtotalEgp,
-      shippingFeeEgp: orderInput.shippingFeeEgp,
-      discountEgp: orderInput.discountEgp,
-      totalEgp: orderInput.totalEgp,
-      couponCode: orderInput.couponCode,
-      itemCount: orderInput.items.reduce((sum, item) => sum + item.quantity, 0),
-      createdAtIso: new Date().toISOString(),
-      items: orderInput.items,
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function fetchMyOrders(): Promise<OrderRecord[]> {
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
   if (!user) return [];
-  const path = 'orders';
   try {
     const q = query(
-      collection(db, 'orders'),
+      collection(getFirebaseDb(), 'orders'),
       where('userId', '==', user.uid),
       limit(50),
     );
@@ -436,44 +326,22 @@ export async function fetchMyOrders(): Promise<OrderRecord[]> {
       })
       .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function cancelPendingOrder(orderId: string): Promise<void> {
-  const path = `orders/${orderId}`;
   try {
-    await updateDoc(doc(db, 'orders', orderId), {
+    await updateDoc(doc(getFirebaseDb(), 'orders', orderId), {
       status: 'cancelled',
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    handleFirestoreError(error);
   }
 }
 
 const ORDER_NUMBER_PATTERN = /^GMB-[0-9]{4,10}$/;
-
-export async function fetchGuestOrderTracking(
-  orderNumber: string,
-): Promise<OrderTrackingResult | null> {
-  const clean = orderNumber.trim().toUpperCase();
-  if (!ORDER_NUMBER_PATTERN.test(clean)) return null;
-  try {
-    const res = await fetch(`/api/orders/track/${encodeURIComponent(clean)}`);
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      order?: Omit<OrderTrackingResult, 'source'>;
-    };
-    if (!data?.order) return null;
-    return {
-      ...data.order,
-      source: 'guest_api',
-    };
-  } catch {
-    return null;
-  }
-}
 
 export function subscribeOrderTracking(
   orderNumberInput: string,
@@ -493,32 +361,18 @@ export function subscribeOrderTracking(
   let cachedItems: OrderTrackingResult['items'] | undefined;
   let unsubSnapshot: (() => void) | null = null;
 
-  const tryGuestLookup = async () => {
-    const guestOrder = await fetchGuestOrderTracking(clean);
-    if (!active) return;
-    if (guestOrder) {
-      handlers.onData(guestOrder);
-      return;
-    }
-    if (!auth.currentUser) {
-      handlers.onError(
-        'No active order found for this reference number. If you checked out while signed in, please sign in with Google to view live updates.',
-      );
-    } else {
-      handlers.onError(
-        'No order found matching this reference number under your account.',
-      );
-    }
+  const notFound = () => {
+    if (active) handlers.onError('No order found under this account. Sign in to track an order.');
   };
 
-  if (auth.currentUser) {
-    const orderRef = doc(db, 'orders', clean);
+  if (auth?.currentUser) {
+    const orderRef = doc(getFirebaseDb(), 'orders', clean);
     unsubSnapshot = onSnapshot(
       orderRef,
       async (snap) => {
         if (!active) return;
         if (!snap.exists()) {
-          await tryGuestLookup();
+          notFound();
           return;
         }
         const data = snap.data();
@@ -526,7 +380,7 @@ export function subscribeOrderTracking(
           itemsLoaded = true;
           try {
             const itemsSnap = await getDocs(
-              query(collection(db, 'orders', clean, 'items'), limit(50)),
+              query(collection(getFirebaseDb(), 'orders', clean, 'items'), limit(50)),
             );
             if (active && !itemsSnap.empty) {
               cachedItems = itemsSnap.docs.map((d) => {
@@ -564,11 +418,11 @@ export function subscribeOrderTracking(
         if (err && typeof err === 'object' && 'code' in err && err.code !== 'permission-denied') {
           console.error('Order tracking listener error:', err);
         }
-        void tryGuestLookup();
+        notFound();
       },
     );
   } else {
-    void tryGuestLookup();
+    notFound();
   }
 
   return () => {
@@ -579,9 +433,8 @@ export function subscribeOrderTracking(
 
 // Admin Operations
 export async function adminFetchAllOrders(): Promise<OrderRecord[]> {
-  const path = 'orders';
   try {
-    const q = query(collection(db, 'orders'), limit(100));
+    const q = query(collection(getFirebaseDb(), 'orders'), limit(100));
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => {
@@ -610,7 +463,7 @@ export async function adminFetchAllOrders(): Promise<OrderRecord[]> {
       })
       .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(error);
   }
 }
 
@@ -619,20 +472,18 @@ export async function adminUpdateOrder(
   status: OrderStatus,
   paymentStatus: PaymentStatus,
 ): Promise<void> {
-  const path = `orders/${orderId}`;
   try {
-    await updateDoc(doc(db, 'orders', orderId), {
+    await updateDoc(doc(getFirebaseDb(), 'orders', orderId), {
       status,
       paymentStatus,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function adminSaveProduct(product: Product): Promise<void> {
-  const path = `products/${product.id}`;
   try {
     const payload: Record<string, unknown> = {
       id: product.id,
@@ -659,34 +510,33 @@ export async function adminSaveProduct(product: Product): Promise<void> {
       notesBase: product.notesBase.slice(0, 8),
       updatedAt: serverTimestamp(),
     };
-    await setDoc(doc(db, 'products', product.id), payload);
+    await setDoc(doc(getFirebaseDb(), 'products', product.id), payload);
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function adminDeleteProduct(productId: string): Promise<void> {
-  const path = `products/${productId}`;
   try {
-    await deleteDoc(doc(db, 'products', productId));
+    await deleteDoc(doc(getFirebaseDb(), 'products', productId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function adminSeedVerifiedCatalog(): Promise<{ productsCount: number; collectionsCount: number }> {
-  const batch = writeBatch(db);
+  const batch = writeBatch(getFirebaseDb());
   try {
     for (const col of INITIAL_COLLECTIONS) {
-      batch.set(doc(db, 'collections', col.id), col);
+      batch.set(doc(getFirebaseDb(), 'collections', col.id), col);
     }
     for (const coupon of INITIAL_COUPONS) {
-      batch.set(doc(db, 'coupons', coupon.code), coupon);
+      batch.set(doc(getFirebaseDb(), 'coupons', coupon.code), coupon);
     }
-    batch.set(doc(db, 'siteSettings', 'store-policies'), INITIAL_SITE_SETTINGS);
+    batch.set(doc(getFirebaseDb(), 'siteSettings', 'store-policies'), INITIAL_SITE_SETTINGS);
 
     for (const prod of INITIAL_PRODUCTS) {
-      batch.set(doc(db, 'products', prod.id), {
+      batch.set(doc(getFirebaseDb(), 'products', prod.id), {
         ...prod,
         updatedAt: serverTimestamp(),
       });
@@ -697,22 +547,21 @@ export async function adminSeedVerifiedCatalog(): Promise<{ productsCount: numbe
       collectionsCount: INITIAL_COLLECTIONS.length,
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'products');
+    handleFirestoreError(error);
   }
 }
 
 export async function adminSaveSiteSettings(settings: SiteSettings): Promise<void> {
-  const path = 'siteSettings/store-policies';
   try {
-    await setDoc(doc(db, 'siteSettings', 'store-policies'), settings);
+    await setDoc(doc(getFirebaseDb(), 'siteSettings', 'store-policies'), settings);
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function adminFetchCoupons(): Promise<CouponRecord[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'coupons'), limit(50)));
+    const snap = await getDocs(query(collection(getFirebaseDb(), 'coupons'), limit(50)));
     if (snap.empty) return INITIAL_COUPONS;
     return snap.docs.map((d) => d.data() as CouponRecord);
   } catch {
@@ -722,9 +571,8 @@ export async function adminFetchCoupons(): Promise<CouponRecord[]> {
 
 export async function adminSaveCoupon(coupon: CouponRecord): Promise<void> {
   const cleanCode = coupon.code.trim().toUpperCase();
-  const path = `coupons/${cleanCode}`;
   try {
-    await setDoc(doc(db, 'coupons', cleanCode), {
+    await setDoc(doc(getFirebaseDb(), 'coupons', cleanCode), {
       code: cleanCode,
       discountType: coupon.discountType,
       value: Number(coupon.value),
@@ -732,26 +580,24 @@ export async function adminSaveCoupon(coupon: CouponRecord): Promise<void> {
       active: Boolean(coupon.active),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function adminDeleteCoupon(code: string): Promise<void> {
   const cleanCode = code.trim().toUpperCase();
-  const path = `coupons/${cleanCode}`;
   try {
-    await deleteDoc(doc(db, 'coupons', cleanCode));
+    await deleteDoc(doc(getFirebaseDb(), 'coupons', cleanCode));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error);
   }
 }
 
 export async function adminFetchOrderItems(
   orderId: string,
 ): Promise<NonNullable<OrderRecord['items']>> {
-  const path = `orders/${orderId}/items`;
   try {
-    const snap = await getDocs(query(collection(db, 'orders', orderId, 'items'), limit(50)));
+    const snap = await getDocs(query(collection(getFirebaseDb(), 'orders', orderId, 'items'), limit(50)));
     return snap.docs.map((d) => {
       const data = d.data();
       return {
@@ -763,7 +609,7 @@ export async function adminFetchOrderItems(
       };
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(error);
   }
 }
 

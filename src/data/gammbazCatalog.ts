@@ -1,12 +1,12 @@
 import type { Collection, CouponRecord, Product, SiteSettings } from '../types/ecommerce.ts';
 
 export const BRAND_IMAGES = {
-  heroAtelier: '/src/assets/images/gammbaz_hero_atelier_1797069537695.jpg',
-  ogCollection: '/src/assets/images/gammbaz_og_jars_1797069537078.jpg',
-  poshCollection: '/src/assets/images/gammbaz_posh_pottery_1797069539685.jpg',
-  cozyWinter: '/src/assets/images/gammbaz_cozy_winter_1797069539079.jpg',
-  stripedCollab: '/src/assets/images/gammbaz_striped_ceramic_1797069539702.jpg',
-  craftsmanshipSoy: '/src/assets/images/gammbaz_atelier_pouring_1797069540561.jpg',
+  heroAtelier: '/images/gammbaz_hero_atelier_1797069537695.jpg',
+  ogCollection: '/images/gammbaz_og_jars_1797069537078.jpg',
+  poshCollection: '/images/gammbaz_posh_pottery_1797069539685.jpg',
+  cozyWinter: '/images/gammbaz_cozy_winter_1797069539079.jpg',
+  stripedCollab: '/images/gammbaz_striped_ceramic_1797069539702.jpg',
+  craftsmanshipSoy: '/images/gammbaz_atelier_pouring_1797069540561.jpg',
 } as const;
 
 const LEGACY_IMAGE_REPLACEMENTS: Record<string, string> = {
@@ -19,7 +19,10 @@ const LEGACY_IMAGE_REPLACEMENTS: Record<string, string> = {
 };
 
 export function resolveBrandImageUrl(url: string): string {
-  return LEGACY_IMAGE_REPLACEMENTS[url] || url;
+  const legacy = Object.hasOwn(LEGACY_IMAGE_REPLACEMENTS, url) ? LEGACY_IMAGE_REPLACEMENTS[url] : undefined;
+  if (legacy) return legacy;
+  const file = url.startsWith('/src/assets/images/') ? url.replace('/src/assets/images/', '/images/') : url;
+  return Object.values(BRAND_IMAGES).some((image) => image === file) ? file : url;
 }
 
 export const INITIAL_SITE_SETTINGS: SiteSettings = {

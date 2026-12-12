@@ -1,83 +1,35 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { getFirestore } from 'firebase/firestore';
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const config = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim(),
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim(),
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim(),
+  appId: import.meta.env.VITE_FIREBASE_APP_ID?.trim(),
+};
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
+export const firebaseConfigured = Object.values(config).every(Boolean);
+const app = firebaseConfigured ? (getApps().length ? getApp() : initializeApp(config)) : null;
+const databaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID?.trim();
+const db = app ? (databaseId ? getFirestore(app, databaseId) : getFirestore(app)) : null;
+export const auth = app ? getAuth(app) : null;
 
-export const signInWithGoogle = () => signInWithPopup(auth, googleProvider);
-export const logOut = () => signOut(auth);
-
-export const ADMIN_BOOTSTRAP_EMAIL = 'ui.ashraqatsalim@gmail.com';
-
-export enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
+export function getFirebaseDb() {
+  if (!db) throw new Error('Firebase is not configured for this deployment.');
+  return db;
 }
 
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
+export function signInWithGoogle() {
+  if (!auth) return Promise.reject(new Error('Account sign-in is not available in this preview.'));
+  return signInWithPopup(auth, new GoogleAuthProvider());
 }
 
-export function handleFirestoreError(
-  error: unknown,
-  operationType: OperationType,
-  path: string | null,
-): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error:', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+export async function logOut() {
+  if (auth) await signOut(auth);
 }
 
-let connectionTested = false;
-
-export async function testConnection(): Promise<void> {
-  if (connectionTested) return;
-  connectionTested = true;
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration: client is offline.');
-    }
-  }
+export function handleFirestoreError(error: unknown): never {
+  if (import.meta.env.DEV && error instanceof Error) console.error(error.message);
+  throw new Error('Unable to complete the request. Please try again.');
 }
-
-testConnection();

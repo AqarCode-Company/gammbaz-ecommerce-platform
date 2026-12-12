@@ -1,6 +1,0 @@
-{
-  "name": "GAMMBAZ — Scented Candles & Home Fragrance",
-  "description": "Hand-poured natural soy wax candles and home fragrances crafted in Egypt by Alia Osman. A scent leaves a memory.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

@@ -173,7 +173,7 @@ export function CartDrawer() {
             </div>
           )}
           <p className="text-xs text-[#5C5A55] dark:text-[#ABA69D]">
-            Shipping fees and promo codes calculated at checkout. Cash on Delivery supported across Egypt.
+            Checkout is not available in this preview.
           </p>
           <div className="grid grid-cols-2 gap-3">
             <Link

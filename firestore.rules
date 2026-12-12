@@ -27,15 +27,8 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.uid == userId;
     }
 
-    function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'ui.ashraqatsalim@gmail.com';
-    }
-
     function isAdmin() {
-      return isBootstrappedAdmin() || (
-        isVerifiedUser() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     function isValidId(id) {
@@ -277,14 +270,7 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
-      allow create: if isValidId(orderId)
-        && isVerifiedUser()
-        && isValidOrder(incoming())
-        && incoming().userId == request.auth.uid
-        && incoming().status == 'pending'
-        && incoming().paymentStatus in ['pending', 'awaiting_verification']
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+      allow create: if false; // Orders must be created by a trusted backend.
       allow update: if isValidId(orderId)
         && isVerifiedUser()
         && isValidOrder(incoming())
@@ -308,10 +294,7 @@ service cloud.firestore {
           && (get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid || isAdmin());
         allow list: if isValidId(orderId) && isVerifiedUser()
           && (get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid || isAdmin());
-        allow create: if isValidId(orderId) && isValidId(itemId)
-          && isVerifiedUser()
-          && isValidOrderItem(incoming(), orderId)
-          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid;
+        allow create: if false; // Line items are written with the order by the backend.
         allow update, delete: if isAdmin() && isValidId(orderId) && isValidId(itemId);
       }
     }
@@ -324,7 +307,7 @@ service cloud.firestore {
         && isVerifiedUser()
         && isValidReview(incoming())
         && incoming().userId == request.auth.uid
-        && incoming().approved == true
+        && incoming().approved == false
         && incoming().createdAt == request.time;
       allow update: if isAdmin()
         && isValidId(reviewId)
