@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A GAMMBAZ scented candle, home fragrance, or gift collection item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "collectionSlug": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "collectionName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "scentFamily": {
+          "type": "string",
+          "enum": ["Fresh", "Floral", "Fruity", "Woody", "Warm & Spicy", "Sweet & Gourmand"]
+        },
+        "shortDescription": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 2500 },
+        "priceEgp": { "type": "number" },
+        "salePriceEgp": { "type": "number" },
+        "volume": { "type": "string", "maxLength": 40 },
+        "burnTime": { "type": "string", "maxLength": 60 },
+        "waxType": { "type": "string", "maxLength": 80 },
+        "stock": { "type": "integer" },
+        "availability": { "type": "string", "enum": ["in_stock", "sold_out", "limited"] },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "notesTop": { "type": "array" },
+        "notesHeart": { "type": "array" },
+        "notesBase": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "slug",
+        "sku",
+        "collectionSlug",
+        "collectionName",
+        "scentFamily",
+        "priceEgp",
+        "stock",
+        "availability",
+        "published",
+        "imageUrl",
+        "updatedAt"
+      ]
+    },
+    "Collection": {
+      "title": "Collection",
+      "description": "A curated GAMMBAZ candle collection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 600 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "displayOrder": { "type": "integer" },
+        "featured": { "type": "boolean" }
+      },
+      "required": ["id", "name", "slug", "description", "imageUrl", "displayOrder", "featured"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Customer profile and saved delivery address (PII restricted to owner and admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "city": { "type": "string", "maxLength": 80 },
+        "addressLine": { "type": "string", "maxLength": 300 },
+        "role": { "type": "string", "enum": ["customer"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "WishlistItem": {
+      "title": "WishlistItem",
+      "description": "A saved product in a customer wishlist.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "userId", "addedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer purchase order with Egyptian delivery and payment metadata.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40, "pattern": "^GMB-[0-9]{4,10}$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "customerPhone": { "type": "string", "minLength": 7, "maxLength": 30 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 350 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "paymentMethod": { "type": "string", "enum": ["cod", "paymob_card", "fawry"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "awaiting_verification", "paid", "refunded"] },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "preparing", "shipped", "delivered", "cancelled"] },
+        "subtotalEgp": { "type": "number" },
+        "shippingFeeEgp": { "type": "number" },
+        "discountEgp": { "type": "number" },
+        "totalEgp": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 40 },
+        "itemCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNumber",
+        "userId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "city",
+        "address",
+        "paymentMethod",
+        "paymentStatus",
+        "status",
+        "subtotalEgp",
+        "shippingFeeEgp",
+        "discountEgp",
+        "totalEgp",
+        "itemCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "A line item belonging to a parent Order.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 140 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "quantity": { "type": "integer" },
+        "unitPriceEgp": { "type": "number" }
+      },
+      "required": ["orderId", "productId", "productName", "sku", "quantity", "unitPriceEgp"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified customer review on a GAMMBAZ product.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 4, "maxLength": 800 },
+        "approved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "userId", "authorName", "rating", "comment", "approved", "createdAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional discount coupon.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "value": { "type": "number" },
+        "minOrderEgp": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["code", "discountType", "value", "minOrderEgp", "active"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Customer inquiry sent via contact page.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["new", "replied"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "email", "subject", "message", "status", "createdAt"]
+    },
+    "SiteSetting": {
+      "title": "SiteSetting",
+      "description": "Publicly readable store configuration such as shipping thresholds and delivery estimates.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 80 },
+        "cairoShippingEgp": { "type": "number" },
+        "otherGovShippingEgp": { "type": "number" },
+        "freeShippingThresholdEgp": { "type": "number" },
+        "deliveryEstimate": { "type": "string", "maxLength": 100 },
+        "returnWindowDays": { "type": "integer" }
+      },
+      "required": ["key", "cairoShippingEgp", "otherGovShippingEgp", "freeShippingThresholdEgp", "deliveryEstimate", "returnWindowDays"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Published candle and fragrance catalog items; admin writes only."
+    },
+    "/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/Collection" },
+      "description": "Storefront collections; admin writes only."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer profile and shipping address PII, isolated to owner or admin."
+    },
+    "/users/{userId}/wishlist/{productId}": {
+      "schema": { "$ref": "#/entities/WishlistItem" },
+      "description": "Customer saved products subcollection."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders, readable by owning userId or admin."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Line items under a parent order."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Customer product reviews, moderated by admin."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Promotional discount codes; lookup by exact code only, list restricted to admin."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Customer inquiries submitted by verified users."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSetting" },
+      "description": "Store shipping and returns policy configuration."
+    }
+  }
+}
