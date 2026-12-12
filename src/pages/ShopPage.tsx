@@ -2,16 +2,27 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useStore } from '../store/useStore.ts';
+import { useFormatPrice } from '../lib/currency.ts';
 import { SCENT_FAMILIES } from '../data/gammbazCatalog.ts';
 import { ProductCard } from '../components/product/ProductCard.tsx';
+import { Button, Drawer, Dropdown, type DropdownOption } from '../components/ui/index.ts';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'name-asc';
 const PAGE_SIZE = 9;
+
+const SORT_OPTIONS: DropdownOption<SortOption>[] = [
+  { value: 'featured', label: 'Sort: Featured' },
+  { value: 'price-asc', label: 'Price: Low to High' },
+  { value: 'price-desc', label: 'Price: High to Low' },
+  { value: 'name-asc', label: 'Name: A–Z' },
+];
 
 export function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const products = useStore((s) => s.products);
   const collections = useStore((s) => s.collections);
+  const lang = useStore((s) => s.lang);
+  const { formatPrice } = useFormatPrice();
 
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [selectedCollection, setSelectedCollection] = useState(searchParams.get('collection') || 'all');
@@ -28,6 +39,8 @@ export function ShopPage() {
     if (searchParams.get('search') === 'focus') {
       searchInputRef.current?.focus();
     }
+    const qParam = searchParams.get('q');
+    if (qParam !== null) setSearchQuery(qParam);
     const scentParam = searchParams.get('scent');
     if (scentParam) setSelectedScent(scentParam);
     const colParam = searchParams.get('collection');
@@ -77,19 +90,21 @@ export function ShopPage() {
   };
 
   const filterSidebar = (
-    <div className="space-y-8">
+    <div className="space-y-8 rounded-2xl bg-white dark:bg-[#191816] border border-[#E4E2DC] dark:border-[#2D2B27] p-6 shadow-2xs">
       {/* Collections */}
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-widest text-[#141413] mb-3">
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-[#141413] dark:text-[#F4F1EA] mb-3">
           Collections
         </h3>
-        <ul className="space-y-2 text-sm">
+        <ul className="space-y-1 text-sm">
           <li>
             <button
               type="button"
               onClick={() => { setSelectedCollection('all'); setPage(1); }}
-              className={`w-full text-left py-1 transition-colors cursor-pointer ${
-                selectedCollection === 'all' ? 'text-[#7A5C38] font-semibold' : 'text-[#5C5A55] hover:text-[#141413]'
+              className={`w-full text-left rtl:text-right px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                selectedCollection === 'all'
+                  ? 'bg-[#F1F0EC] dark:bg-[#22211E] text-[#7A5C38] dark:text-[#C49A6C] font-semibold'
+                  : 'text-[#5C5A55] dark:text-[#ABA69D] hover:text-[#141413] dark:hover:text-[#F4F1EA] hover:bg-[#F8F8F6] dark:hover:bg-[#22211E]/50'
               }`}
             >
               All Collections
@@ -100,8 +115,10 @@ export function ShopPage() {
               <button
                 type="button"
                 onClick={() => { setSelectedCollection(col.slug); setPage(1); }}
-                className={`w-full text-left py-1 transition-colors cursor-pointer ${
-                  selectedCollection === col.slug ? 'text-[#7A5C38] font-semibold' : 'text-[#5C5A55] hover:text-[#141413]'
+                className={`w-full text-left rtl:text-right px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  selectedCollection === col.slug
+                    ? 'bg-[#F1F0EC] dark:bg-[#22211E] text-[#7A5C38] dark:text-[#C49A6C] font-semibold'
+                    : 'text-[#5C5A55] dark:text-[#ABA69D] hover:text-[#141413] dark:hover:text-[#F4F1EA] hover:bg-[#F8F8F6] dark:hover:bg-[#22211E]/50'
                 }`}
               >
                 {col.name}
@@ -112,17 +129,19 @@ export function ShopPage() {
       </div>
 
       {/* Scent Profiles */}
-      <div className="pt-6 border-t border-[#E4E2DC]">
-        <h3 className="text-xs font-semibold uppercase tracking-widest text-[#141413] mb-3">
+      <div className="pt-6 border-t border-[#E4E2DC] dark:border-[#2D2B27]">
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-[#141413] dark:text-[#F4F1EA] mb-3">
           Scent Family
         </h3>
-        <ul className="space-y-2 text-sm">
+        <ul className="space-y-1 text-sm">
           <li>
             <button
               type="button"
               onClick={() => { setSelectedScent('all'); setPage(1); }}
-              className={`w-full text-left py-1 transition-colors cursor-pointer ${
-                selectedScent === 'all' ? 'text-[#7A5C38] font-semibold' : 'text-[#5C5A55] hover:text-[#141413]'
+              className={`w-full text-left rtl:text-right px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                selectedScent === 'all'
+                  ? 'bg-[#F1F0EC] dark:bg-[#22211E] text-[#7A5C38] dark:text-[#C49A6C] font-semibold'
+                  : 'text-[#5C5A55] dark:text-[#ABA69D] hover:text-[#141413] dark:hover:text-[#F4F1EA] hover:bg-[#F8F8F6] dark:hover:bg-[#22211E]/50'
               }`}
             >
               All Scents
@@ -133,8 +152,10 @@ export function ShopPage() {
               <button
                 type="button"
                 onClick={() => { setSelectedScent(scent.name); setPage(1); }}
-                className={`w-full text-left py-1 transition-colors cursor-pointer ${
-                  selectedScent === scent.name ? 'text-[#7A5C38] font-semibold' : 'text-[#5C5A55] hover:text-[#141413]'
+                className={`w-full text-left rtl:text-right px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  selectedScent === scent.name
+                    ? 'bg-[#F1F0EC] dark:bg-[#22211E] text-[#7A5C38] dark:text-[#C49A6C] font-semibold'
+                    : 'text-[#5C5A55] dark:text-[#ABA69D] hover:text-[#141413] dark:hover:text-[#F4F1EA] hover:bg-[#F8F8F6] dark:hover:bg-[#22211E]/50'
                 }`}
               >
                 {scent.name}
@@ -145,11 +166,11 @@ export function ShopPage() {
       </div>
 
       {/* Price Ceiling & Availability */}
-      <div className="pt-6 border-t border-[#E4E2DC] space-y-4">
+      <div className="pt-6 border-t border-[#E4E2DC] dark:border-[#2D2B27] space-y-4">
         <div>
-          <div className="flex items-center justify-between text-xs font-medium text-[#141413] mb-2">
+          <div className="flex items-center justify-between text-xs font-medium text-[#141413] dark:text-[#F4F1EA] mb-2">
             <span>Max Price</span>
-            <span className="tabular-nums">EGP {maxPrice}</span>
+            <span className="tabular-nums">{formatPrice(maxPrice)}</span>
           </div>
           <input
             type="range"
@@ -158,16 +179,16 @@ export function ShopPage() {
             step={25}
             value={maxPrice}
             onChange={(e) => { setMaxPrice(Number(e.target.value)); setPage(1); }}
-            className="w-full accent-[#7A5C38] cursor-pointer"
+            className="w-full accent-[#7A5C38] dark:accent-[#C49A6C] cursor-pointer"
           />
         </div>
 
-        <label className="flex items-center gap-2.5 text-sm text-[#141413] cursor-pointer">
+        <label className="flex items-center gap-2.5 text-sm text-[#141413] dark:text-[#F4F1EA] cursor-pointer">
           <input
             type="checkbox"
             checked={inStockOnly}
             onChange={(e) => { setInStockOnly(e.target.checked); setPage(1); }}
-            className="accent-[#7A5C38]"
+            className="accent-[#7A5C38] dark:accent-[#C49A6C]"
           />
           <span>In stock only</span>
         </label>
@@ -175,7 +196,7 @@ export function ShopPage() {
         <button
           type="button"
           onClick={resetFilters}
-          className="text-xs text-[#5C5A55] underline underline-offset-4 hover:text-[#141413] cursor-pointer"
+          className="text-xs text-[#5C5A55] dark:text-[#ABA69D] underline underline-offset-4 hover:text-[#141413] dark:hover:text-[#F4F1EA] cursor-pointer"
         >
           Reset all filters
         </button>
@@ -186,23 +207,23 @@ export function ShopPage() {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-8 py-12 lg:py-16">
       {/* Header */}
-      <div className="pb-8 border-b border-[#E4E2DC] flex flex-col md:flex-row md:items-end justify-between gap-6">
+      <div className="pb-8 border-b border-[#E4E2DC] dark:border-[#2D2B27] flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
-          <p className="text-xs font-medium tracking-[0.18em] uppercase text-[#7A5C38] mb-2">
+          <p className="text-xs font-medium tracking-[0.18em] uppercase text-[#7A5C38] dark:text-[#C49A6C] mb-2">
             GAMMBAZ Catalog
           </p>
-          <h1 className="font-display text-4xl sm:text-5xl text-[#141413]">
+          <h1 className="font-display text-4xl sm:text-5xl text-[#141413] dark:text-[#F4F1EA]">
             Scented Soy Candles
           </h1>
-          <p className="text-sm text-[#5C5A55] mt-2 tabular-nums">
+          <p className="text-sm text-[#5C5A55] dark:text-[#ABA69D] mt-2 tabular-nums">
             Showing {filteredProducts.length} handcrafted creation{filteredProducts.length === 1 ? '' : 's'}
           </p>
         </div>
 
-        {/* Search & Sort Controls */}
+        {/* Search & Custom Animated Sort Dropdown */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-[#8E8A82] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#8E8A82] absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2" />
             <input
               ref={searchInputRef}
               type="search"
@@ -210,31 +231,27 @@ export function ShopPage() {
               onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
               placeholder="Search scent, collection, note..."
               aria-label="Search candles"
-              className="w-full sm:w-64 bg-white border border-[#E4E2DC] pl-10 pr-4 py-2.5 text-sm text-[#141413] placeholder:text-[#8E8A82] focus:outline-none focus:border-[#7A5C38]"
+              className="w-full sm:w-64 rounded-xl bg-white dark:bg-[#191816] border border-[#E4E2DC] dark:border-[#2D2B27] shadow-2xs pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm text-[#141413] dark:text-[#F4F1EA] placeholder:text-[#8E8A82] focus:outline-none focus:border-[#7A5C38] dark:focus:border-[#C49A6C] focus:ring-2 focus:ring-[#7A5C38]/15 dark:focus:ring-[#C49A6C]/20 transition-all"
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileFiltersOpen(true)}
-              className="lg:hidden inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-[#E4E2DC] text-xs font-medium uppercase tracking-wider text-[#141413]"
+              className="lg:hidden inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-[#191816] border border-[#E4E2DC] dark:border-[#2D2B27] text-xs font-medium uppercase tracking-wider text-[#141413] dark:text-[#F4F1EA] cursor-pointer shrink-0"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Filters</span>
             </button>
 
-            <select
+            <Dropdown
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
-              aria-label="Sort products"
-              className="bg-white border border-[#E4E2DC] px-3.5 py-2.5 text-sm text-[#141413] focus:outline-none focus:border-[#7A5C38]"
-            >
-              <option value="featured">Sort: Featured</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="name-asc">Name: A–Z</option>
-            </select>
+              options={SORT_OPTIONS}
+              onChange={(val) => setSortBy(val)}
+              ariaLabel="Sort products"
+              className="flex-1 sm:flex-none sm:w-48 min-w-0"
+            />
           </div>
         </div>
       </div>
@@ -243,20 +260,18 @@ export function ShopPage() {
       <div className="pt-10 grid grid-cols-1 lg:grid-cols-12 gap-10">
         <aside className="hidden lg:block lg:col-span-3">{filterSidebar}</aside>
 
-        <div className="lg:col-span-9">
+        <div className="lg:col-span-9 min-w-0">
           {paginatedProducts.length === 0 ? (
-            <div className="bg-white border border-[#E4E2DC] p-12 text-center space-y-4">
-              <p className="font-display text-2xl text-[#141413]">No candles match these filters</p>
-              <p className="text-sm text-[#5C5A55]">
+            <div className="rounded-2xl bg-white dark:bg-[#191816] border border-[#E4E2DC] dark:border-[#2D2B27] shadow-2xs p-12 text-center space-y-4">
+              <p className="font-display text-2xl text-[#141413] dark:text-[#F4F1EA]">
+                No candles match these filters
+              </p>
+              <p className="text-sm text-[#5C5A55] dark:text-[#ABA69D]">
                 Try clearing your scent filter or widening your price range.
               </p>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="px-5 py-2.5 bg-[#141413] text-white text-xs font-medium uppercase tracking-wider hover:bg-[#7A5C38] transition-colors cursor-pointer"
-              >
+              <Button variant="primary" size="md" onClick={resetFilters}>
                 Reset Filters
-              </button>
+              </Button>
             </div>
           ) : (
             <>
@@ -267,27 +282,27 @@ export function ShopPage() {
               </div>
 
               {totalPages > 1 && (
-                <div className="mt-12 pt-8 border-t border-[#E4E2DC] flex items-center justify-between">
-                  <p className="text-xs text-[#5C5A55] tabular-nums">
+                <div className="mt-12 pt-8 border-t border-[#E4E2DC] dark:border-[#2D2B27] flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-[#5C5A55] dark:text-[#ABA69D] tabular-nums">
                     Page {safePage} of {totalPages}
                   </p>
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       disabled={safePage <= 1}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="px-4 py-2 border border-[#E4E2DC] bg-white text-xs font-medium text-[#141413] disabled:opacity-40 cursor-pointer"
                     >
                       Previous
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       disabled={safePage >= totalPages}
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      className="px-4 py-2 border border-[#E4E2DC] bg-white text-xs font-medium text-[#141413] disabled:opacity-40 cursor-pointer"
                     >
                       Next
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -297,28 +312,30 @@ export function ShopPage() {
       </div>
 
       {/* Mobile Filters Drawer */}
-      {mobileFiltersOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex justify-end">
-          <div
-            className="fixed inset-0 bg-black/45"
-            onClick={() => setMobileFiltersOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="relative w-80 max-w-[85vw] bg-[#F8F8F6] h-full p-6 overflow-y-auto border-l border-[#E4E2DC]">
-            <div className="flex items-center justify-between pb-4 mb-6 border-b border-[#E4E2DC]">
-              <h2 className="font-display text-2xl text-[#141413]">Filter Catalog</h2>
-              <button
-                type="button"
-                onClick={() => setMobileFiltersOpen(false)}
-                aria-label="Close filters"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            {filterSidebar}
+      <Drawer
+        open={mobileFiltersOpen}
+        onClose={() => setMobileFiltersOpen(false)}
+        side={lang === 'ar' ? 'left' : 'right'}
+        ariaLabel="Filter Catalog"
+        widthClass="w-80 max-w-[85vw]"
+      >
+        <div className="p-6 overflow-y-auto h-full">
+          <div className="flex items-center justify-between pb-4 mb-6 border-b border-[#E4E2DC] dark:border-[#2D2B27]">
+            <h2 className="font-display text-2xl text-[#141413] dark:text-[#F4F1EA]">
+              Filter Catalog
+            </h2>
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(false)}
+              aria-label="Close filters"
+              className="p-2 rounded-xl text-[#141413] dark:text-[#F4F1EA] hover:bg-[#F1F0EC] dark:hover:bg-[#22211E] cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
+          {filterSidebar}
         </div>
-      )}
+      </Drawer>
     </div>
   );
 }

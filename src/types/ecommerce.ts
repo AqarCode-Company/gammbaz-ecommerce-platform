@@ -98,6 +98,27 @@ export interface OrderRecord {
   }>;
 }
 
+export interface OrderTrackingResult {
+  orderNumber: string;
+  source: 'firestore' | 'guest_api';
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  city: string;
+  itemCount: number;
+  totalEgp: number;
+  createdAtIso: string;
+  updatedAtIso?: string;
+  deliveryEstimate?: string;
+  items?: Array<{
+    productId: string;
+    productName: string;
+    sku: string;
+    quantity: number;
+    unitPriceEgp: number;
+  }>;
+}
+
 export interface ReviewRecord {
   id: string;
   productId: string;

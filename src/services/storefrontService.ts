@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -32,6 +33,7 @@ import type {
   CouponRecord,
   OrderRecord,
   OrderStatus,
+  OrderTrackingResult,
   PaymentStatus,
   Product,
   ReviewRecord,
@@ -450,6 +452,131 @@ export async function cancelPendingOrder(orderId: string): Promise<void> {
   }
 }
 
+const ORDER_NUMBER_PATTERN = /^GMB-[0-9]{4,10}$/;
+
+export async function fetchGuestOrderTracking(
+  orderNumber: string,
+): Promise<OrderTrackingResult | null> {
+  const clean = orderNumber.trim().toUpperCase();
+  if (!ORDER_NUMBER_PATTERN.test(clean)) return null;
+  try {
+    const res = await fetch(`/api/orders/track/${encodeURIComponent(clean)}`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      order?: Omit<OrderTrackingResult, 'source'>;
+    };
+    if (!data?.order) return null;
+    return {
+      ...data.order,
+      source: 'guest_api',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function subscribeOrderTracking(
+  orderNumberInput: string,
+  handlers: {
+    onData: (order: OrderTrackingResult) => void;
+    onError: (message: string) => void;
+  },
+): () => void {
+  const clean = orderNumberInput.trim().toUpperCase();
+  if (!ORDER_NUMBER_PATTERN.test(clean)) {
+    handlers.onError('Please enter a valid GAMMBAZ order number (e.g. GMB-123456).');
+    return () => {};
+  }
+
+  let active = true;
+  let itemsLoaded = false;
+  let cachedItems: OrderTrackingResult['items'] | undefined;
+  let unsubSnapshot: (() => void) | null = null;
+
+  const tryGuestLookup = async () => {
+    const guestOrder = await fetchGuestOrderTracking(clean);
+    if (!active) return;
+    if (guestOrder) {
+      handlers.onData(guestOrder);
+      return;
+    }
+    if (!auth.currentUser) {
+      handlers.onError(
+        'No active order found for this reference number. If you checked out while signed in, please sign in with Google to view live updates.',
+      );
+    } else {
+      handlers.onError(
+        'No order found matching this reference number under your account.',
+      );
+    }
+  };
+
+  if (auth.currentUser) {
+    const orderRef = doc(db, 'orders', clean);
+    unsubSnapshot = onSnapshot(
+      orderRef,
+      async (snap) => {
+        if (!active) return;
+        if (!snap.exists()) {
+          await tryGuestLookup();
+          return;
+        }
+        const data = snap.data();
+        if (!itemsLoaded) {
+          itemsLoaded = true;
+          try {
+            const itemsSnap = await getDocs(
+              query(collection(db, 'orders', clean, 'items'), limit(50)),
+            );
+            if (active && !itemsSnap.empty) {
+              cachedItems = itemsSnap.docs.map((d) => {
+                const item = d.data();
+                return {
+                  productId: String(item.productId || ''),
+                  productName: String(item.productName || 'Candle'),
+                  sku: String(item.sku || ''),
+                  quantity: Number(item.quantity || 1),
+                  unitPriceEgp: Number(item.unitPriceEgp || 0),
+                };
+              });
+            }
+          } catch {
+            // Line items are optional on summary tracking view
+          }
+        }
+        if (!active) return;
+        handlers.onData({
+          orderNumber: String(data.orderNumber || clean),
+          source: 'firestore',
+          status: data.status as OrderStatus,
+          paymentMethod: data.paymentMethod,
+          paymentStatus: data.paymentStatus as PaymentStatus,
+          city: String(data.city || ''),
+          itemCount: Number(data.itemCount || 1),
+          totalEgp: Number(data.totalEgp || 0),
+          createdAtIso: toIso(data.createdAt),
+          updatedAtIso: data.updatedAt ? toIso(data.updatedAt) : undefined,
+          items: cachedItems,
+        });
+      },
+      (err) => {
+        if (!active) return;
+        if (err && typeof err === 'object' && 'code' in err && err.code !== 'permission-denied') {
+          console.error('Order tracking listener error:', err);
+        }
+        void tryGuestLookup();
+      },
+    );
+  } else {
+    void tryGuestLookup();
+  }
+
+  return () => {
+    active = false;
+    if (unsubSnapshot) unsubSnapshot();
+  };
+}
+
 // Admin Operations
 export async function adminFetchAllOrders(): Promise<OrderRecord[]> {
   const path = 'orders';
@@ -608,3 +735,35 @@ export async function adminSaveCoupon(coupon: CouponRecord): Promise<void> {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
+
+export async function adminDeleteCoupon(code: string): Promise<void> {
+  const cleanCode = code.trim().toUpperCase();
+  const path = `coupons/${cleanCode}`;
+  try {
+    await deleteDoc(doc(db, 'coupons', cleanCode));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function adminFetchOrderItems(
+  orderId: string,
+): Promise<NonNullable<OrderRecord['items']>> {
+  const path = `orders/${orderId}/items`;
+  try {
+    const snap = await getDocs(query(collection(db, 'orders', orderId, 'items'), limit(50)));
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        productId: String(data.productId || ''),
+        productName: String(data.productName || 'Candle'),
+        sku: String(data.sku || ''),
+        quantity: Number(data.quantity || 1),
+        unitPriceEgp: Number(data.unitPriceEgp || 0),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+

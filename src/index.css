@@ -1,8 +1,9 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Cormorant Garamond", "IBM Plex Sans Arabic", Georgia, serif;
+  --font-sans: "Manrope", "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --color-canvas: #F8F8F6;
@@ -18,13 +19,103 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--color-canvas);
-    color: var(--color-ink);
+    background-color: #F8F8F6;
+    color: #141413;
+    color-scheme: light;
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.dark {
+    background-color: #111110;
+    color: #F4F1EA;
+    color-scheme: dark;
+  }
+
+  html[dir="rtl"] {
+    font-family: "IBM Plex Sans Arabic", "Manrope", sans-serif;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+  }
+
+  ::selection {
+    background-color: rgba(122, 92, 56, 0.18);
+    color: #141413;
+  }
+
+  html.dark ::selection {
+    background-color: rgba(196, 154, 108, 0.28);
+    color: #F4F1EA;
+  }
+}
+
+/* Unified Brand Scrollbar — Same style across page, modals, drawers & dropdowns (No arrows) */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-button,
+*::-webkit-scrollbar-button:single-button,
+*::-webkit-scrollbar-button:double-button,
+*::-webkit-scrollbar-button:start:decrement,
+*::-webkit-scrollbar-button:end:increment,
+*::-webkit-scrollbar-button:vertical:start:decrement,
+*::-webkit-scrollbar-button:vertical:end:increment,
+*::-webkit-scrollbar-button:horizontal:start:decrement,
+*::-webkit-scrollbar-button:horizontal:end:increment {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #C8C2B6;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: #7A5C38;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: #63492B;
+}
+
+html.dark *::-webkit-scrollbar-thumb {
+  background-color: #464139;
+}
+
+html.dark *::-webkit-scrollbar-thumb:hover {
+  background-color: #C49A6C;
+}
+
+html.dark *::-webkit-scrollbar-thumb:active {
+  background-color: #D8B084;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #C8C2B6 transparent;
+  }
+
+  html.dark * {
+    scrollbar-color: #464139 transparent;
   }
 }
 

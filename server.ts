@@ -1,4 +1,5 @@
 import express from 'express';
+import http from 'http';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -44,6 +45,25 @@ interface GuestOrder {
   couponCode?: string;
   items: GuestOrderItem[];
   createdAtIso: string;
+  updatedAtIso: string;
+}
+
+const ORDER_NUMBER_REGEX = /^GMB-[0-9]{4,10}$/;
+
+function toTrackingSummary(order: GuestOrder) {
+  return {
+    orderNumber: order.orderNumber,
+    status: order.status,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    city: order.city,
+    itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+    items: order.items,
+    totalEgp: order.totalEgp,
+    createdAtIso: order.createdAtIso,
+    updatedAtIso: order.updatedAtIso,
+    deliveryEstimate: INITIAL_SITE_SETTINGS.deliveryEstimate,
+  };
 }
 
 const newsletterSubscribers: Array<{ email: string; name?: string; subscribedAt: string }> = [];
@@ -128,8 +148,96 @@ function computeQuote(
   };
 }
 
+interface CachedExchangeRate {
+  egpToUsd: number;
+  egpPerUsd: number;
+  source: 'live' | 'fallback';
+  updatedAtIso: string;
+  expiresAtMs: number;
+}
+
+const FALLBACK_EGP_TO_USD = 0.0198;
+const FX_CACHE_TTL_MS = 15 * 60 * 1000;
+let cachedFxRate: CachedExchangeRate | null = null;
+
+async function fetchJsonWithTimeout(url: string, timeoutMs = 4000): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function resolveLiveEgpToUsdRate(): Promise<CachedExchangeRate> {
+  const now = Date.now();
+  if (cachedFxRate && cachedFxRate.expiresAtMs > now) {
+    return cachedFxRate;
+  }
+
+  let liveRate: number | null = null;
+
+  try {
+    const data = (await fetchJsonWithTimeout('https://open.er-api.com/v6/latest/EGP')) as {
+      result?: string;
+      rates?: Record<string, unknown>;
+    };
+    const usd = data?.rates?.USD;
+    if (typeof usd === 'number' && Number.isFinite(usd) && usd > 0.001 && usd < 1) {
+      liveRate = usd;
+    }
+  } catch {
+    // Try secondary provider
+  }
+
+  if (liveRate === null) {
+    try {
+      const data = (await fetchJsonWithTimeout(
+        'https://api.frankfurter.app/latest?from=EGP&to=USD',
+      )) as {
+        rates?: Record<string, unknown>;
+      };
+      const usd = data?.rates?.USD;
+      if (typeof usd === 'number' && Number.isFinite(usd) && usd > 0.001 && usd < 1) {
+        liveRate = usd;
+      }
+    } catch {
+      // Fall back safely if outbound network is unavailable
+    }
+  }
+
+  const rate = liveRate ?? FALLBACK_EGP_TO_USD;
+  const resolved: CachedExchangeRate = {
+    egpToUsd: Number(rate.toFixed(6)),
+    egpPerUsd: Number((1 / rate).toFixed(2)),
+    source: liveRate !== null ? 'live' : 'fallback',
+    updatedAtIso: new Date().toISOString(),
+    expiresAtMs: now + (liveRate !== null ? FX_CACHE_TTL_MS : 60 * 1000),
+  };
+  cachedFxRate = resolved;
+  return resolved;
+}
+
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', brand: 'GAMMBAZ' });
+});
+
+app.get('/api/exchange-rate', async (_req, res) => {
+  const fx = await resolveLiveEgpToUsdRate();
+  res.json({
+    base: 'EGP',
+    target: 'USD',
+    egpToUsd: fx.egpToUsd,
+    egpPerUsd: fx.egpPerUsd,
+    source: fx.source,
+    updatedAtIso: fx.updatedAtIso,
+  });
 });
 
 app.post('/api/checkout/quote', (req, res) => {
@@ -202,8 +310,13 @@ app.post('/api/orders/guest', (req, res) => {
       couponCode: quote.appliedCoupon,
       items: quote.items,
       createdAtIso: new Date().toISOString(),
+      updatedAtIso: new Date().toISOString(),
     };
 
+    if (guestOrders.size >= 1000) {
+      const oldestKey = guestOrders.keys().next().value;
+      if (oldestKey) guestOrders.delete(oldestKey);
+    }
     guestOrders.set(orderNumber, order);
     res.status(201).json({ order });
   } catch (err) {
@@ -211,14 +324,32 @@ app.post('/api/orders/guest', (req, res) => {
   }
 });
 
-app.get('/api/orders/:orderNumber', (req, res) => {
+app.get('/api/orders/track/:orderNumber', (req, res) => {
   const orderNumber = String(req.params.orderNumber || '').trim().toUpperCase();
+  if (!ORDER_NUMBER_REGEX.test(orderNumber)) {
+    res.status(400).json({ error: 'Please enter a valid GAMMBAZ order number (e.g. GMB-123456).' });
+    return;
+  }
   const order = guestOrders.get(orderNumber);
   if (!order) {
     res.status(404).json({ error: 'Order not found.' });
     return;
   }
-  res.json({ order });
+  res.json({ order: toTrackingSummary(order) });
+});
+
+app.get('/api/orders/:orderNumber', (req, res) => {
+  const orderNumber = String(req.params.orderNumber || '').trim().toUpperCase();
+  if (!ORDER_NUMBER_REGEX.test(orderNumber)) {
+    res.status(400).json({ error: 'Please enter a valid GAMMBAZ order number (e.g. GMB-123456).' });
+    return;
+  }
+  const order = guestOrders.get(orderNumber);
+  if (!order) {
+    res.status(404).json({ error: 'Order not found.' });
+    return;
+  }
+  res.json({ order: toTrackingSummary(order) });
 });
 
 app.post('/api/payments/intent', (req, res) => {
@@ -325,9 +456,15 @@ ${allUrls.map((p) => `  <url><loc>${baseUrl}${p}</loc></url>`).join('\n')}
 });
 
 async function startServer() {
+  const httpServer = http.createServer(app);
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : true,
+        ws: { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -344,7 +481,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`GAMMBAZ storefront server listening on http://0.0.0.0:${PORT}`);
   });
 }

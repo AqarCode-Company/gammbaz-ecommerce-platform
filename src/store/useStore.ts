@@ -8,11 +8,22 @@ import type {
   SiteSettings,
   UserProfile,
 } from '../types/ecommerce.ts';
+import type { AppLanguage } from '../i18n/translations.ts';
 import {
   INITIAL_COLLECTIONS,
   INITIAL_PRODUCTS,
   INITIAL_SITE_SETTINGS,
 } from '../data/gammbazCatalog.ts';
+
+export type ThemeMode = 'light' | 'dark';
+export type CurrencyCode = 'EGP' | 'USD';
+
+export interface CookieConsentPreferences {
+  essential: true;
+  analytics: boolean;
+  personalization: boolean;
+  decidedAtIso: string;
+}
 
 interface StoreState {
   products: Product[];
@@ -23,8 +34,20 @@ interface StoreState {
   cart: CartItem[];
   wishlistIds: string[];
   appliedCouponCode: string | null;
+  giftMessage: string;
+  recentOrderNumbers: string[];
+
+  theme: ThemeMode;
+  lang: AppLanguage;
+  currency: CurrencyCode;
+  egpToUsdRate: number;
+  exchangeRateSource: 'live' | 'fallback';
+  exchangeRateUpdatedAt: string | null;
 
   cartDrawerOpen: boolean;
+  searchModalOpen: boolean;
+  cookieModalOpen: boolean;
+  cookieConsent: CookieConsentPreferences | null;
   quickViewProduct: Product | null;
 
   authUser: User | null;
@@ -41,15 +64,27 @@ interface StoreState {
   }) => void;
   setWishlistIds: (ids: string[]) => void;
 
+  toggleTheme: () => void;
+  setTheme: (theme: ThemeMode) => void;
+  toggleLang: () => void;
+  setLang: (lang: AppLanguage) => void;
+  setCurrency: (currency: CurrencyCode) => void;
+  setExchangeRate: (rate: number, source: 'live' | 'fallback', updatedAt: string) => void;
+
   addToCart: (product: Product, quantity?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQty: (productId: string, quantity: number) => void;
   clearCart: () => void;
   setAppliedCouponCode: (code: string | null) => void;
+  setGiftMessage: (message: string) => void;
   toggleWishlistLocal: (productId: string) => boolean;
 
   setCartDrawerOpen: (open: boolean) => void;
+  setSearchModalOpen: (open: boolean) => void;
+  setCookieModalOpen: (open: boolean) => void;
+  setCookieConsent: (prefs: { analytics: boolean; personalization: boolean }) => void;
   setQuickViewProduct: (product: Product | null) => void;
+  addRecentOrderNumber: (orderNumber: string) => void;
 }
 
 export const useStore = create<StoreState>()(
@@ -63,8 +98,20 @@ export const useStore = create<StoreState>()(
       cart: [],
       wishlistIds: [],
       appliedCouponCode: null,
+      giftMessage: '',
+      recentOrderNumbers: [],
+
+      theme: 'light',
+      lang: 'en',
+      currency: 'EGP',
+      egpToUsdRate: 0.0198,
+      exchangeRateSource: 'fallback',
+      exchangeRateUpdatedAt: null,
 
       cartDrawerOpen: false,
+      searchModalOpen: false,
+      cookieModalOpen: false,
+      cookieConsent: null,
       quickViewProduct: null,
 
       authUser: null,
@@ -89,6 +136,17 @@ export const useStore = create<StoreState>()(
         }),
 
       setWishlistIds: (ids) => set({ wishlistIds: ids }),
+
+      toggleTheme: () =>
+        set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
+      setTheme: (theme) => set({ theme }),
+
+      toggleLang: () =>
+        set((state) => ({ lang: state.lang === 'en' ? 'ar' : 'en' })),
+      setLang: (lang) => set({ lang }),
+      setCurrency: (currency) => set({ currency }),
+      setExchangeRate: (egpToUsdRate, exchangeRateSource, exchangeRateUpdatedAt) =>
+        set({ egpToUsdRate, exchangeRateSource, exchangeRateUpdatedAt }),
 
       addToCart: (product, quantity = 1) => {
         if (product.availability === 'sold_out' || product.stock <= 0) return;
@@ -147,9 +205,10 @@ export const useStore = create<StoreState>()(
           };
         }),
 
-      clearCart: () => set({ cart: [], appliedCouponCode: null }),
+      clearCart: () => set({ cart: [], appliedCouponCode: null, giftMessage: '' }),
 
       setAppliedCouponCode: (code) => set({ appliedCouponCode: code }),
+      setGiftMessage: (message) => set({ giftMessage: message.slice(0, 240) }),
 
       toggleWishlistLocal: (productId) => {
         const current = get().wishlistIds;
@@ -162,7 +221,26 @@ export const useStore = create<StoreState>()(
       },
 
       setCartDrawerOpen: (open) => set({ cartDrawerOpen: open }),
+      setSearchModalOpen: (open) => set({ searchModalOpen: open }),
+      setCookieModalOpen: (open) => set({ cookieModalOpen: open }),
+      setCookieConsent: ({ analytics, personalization }) =>
+        set({
+          cookieConsent: {
+            essential: true,
+            analytics,
+            personalization,
+            decidedAtIso: new Date().toISOString(),
+          },
+          cookieModalOpen: false,
+        }),
       setQuickViewProduct: (product) => set({ quickViewProduct: product }),
+      addRecentOrderNumber: (orderNumber) =>
+        set((state) => {
+          const clean = orderNumber.trim().toUpperCase();
+          if (!/^GMB-[0-9]{4,10}$/.test(clean)) return state;
+          const next = [clean, ...state.recentOrderNumbers.filter((n) => n !== clean)].slice(0, 5);
+          return { recentOrderNumbers: next };
+        }),
     }),
     {
       name: 'gammbaz-store-v1',
@@ -170,6 +248,13 @@ export const useStore = create<StoreState>()(
         cart: state.cart,
         wishlistIds: state.wishlistIds,
         appliedCouponCode: state.appliedCouponCode,
+        giftMessage: state.giftMessage,
+        recentOrderNumbers: state.recentOrderNumbers,
+        cookieConsent: state.cookieConsent,
+        theme: state.theme,
+        lang: state.lang,
+        currency: state.currency,
+        egpToUsdRate: state.egpToUsdRate,
       }),
     },
   ),
