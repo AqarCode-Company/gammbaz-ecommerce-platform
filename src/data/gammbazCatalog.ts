@@ -1,13 +1,26 @@
 import type { Collection, CouponRecord, Product, SiteSettings } from '../types/ecommerce.ts';
 
 export const BRAND_IMAGES = {
-  heroAtelier: '/src/assets/images/hero_gammbaz_atelier_1797066359247.jpg',
-  ogCollection: '/src/assets/images/collection_gammbaz_og_1797066359722.jpg',
-  poshCollection: '/src/assets/images/collection_gammbaz_posh_1797066359497.jpg',
-  cozyWinter: '/src/assets/images/collection_cozy_winter_1797066359637.jpg',
-  stripedCollab: '/src/assets/images/collection_striped_collab_1797066360792.jpg',
-  craftsmanshipSoy: '/src/assets/images/story_craftsmanship_soy_1797066361140.jpg',
+  heroAtelier: '/src/assets/images/gammbaz_hero_atelier_1797069537695.jpg',
+  ogCollection: '/src/assets/images/gammbaz_og_jars_1797069537078.jpg',
+  poshCollection: '/src/assets/images/gammbaz_posh_pottery_1797069539685.jpg',
+  cozyWinter: '/src/assets/images/gammbaz_cozy_winter_1797069539079.jpg',
+  stripedCollab: '/src/assets/images/gammbaz_striped_ceramic_1797069539702.jpg',
+  craftsmanshipSoy: '/src/assets/images/gammbaz_atelier_pouring_1797069540561.jpg',
 } as const;
+
+const LEGACY_IMAGE_REPLACEMENTS: Record<string, string> = {
+  '/src/assets/images/hero_gammbaz_atelier_1797066359247.jpg': BRAND_IMAGES.heroAtelier,
+  '/src/assets/images/collection_gammbaz_og_1797066359722.jpg': BRAND_IMAGES.ogCollection,
+  '/src/assets/images/collection_gammbaz_posh_1797066359497.jpg': BRAND_IMAGES.poshCollection,
+  '/src/assets/images/collection_cozy_winter_1797066359637.jpg': BRAND_IMAGES.cozyWinter,
+  '/src/assets/images/collection_striped_collab_1797066360792.jpg': BRAND_IMAGES.stripedCollab,
+  '/src/assets/images/story_craftsmanship_soy_1797066361140.jpg': BRAND_IMAGES.craftsmanshipSoy,
+};
+
+export function resolveBrandImageUrl(url: string): string {
+  return LEGACY_IMAGE_REPLACEMENTS[url] || url;
+}
 
 export const INITIAL_SITE_SETTINGS: SiteSettings = {
   key: 'store-policies',

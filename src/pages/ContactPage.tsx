@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import { Button, Dropdown } from '../components/ui/index.ts';
+import { SocialLinks } from '../components/common/SocialLinks.tsx';
 
 const TOPIC_OPTIONS = [
   { value: 'Custom Event / Wedding Order', label: 'Custom Event / Wedding Order' },
@@ -85,6 +86,12 @@ export function ContactPage() {
             <strong className="text-[#141413] dark:text-[#F4F1EA]">Studio Base:</strong> Cairo,
             Egypt
           </p>
+          <div className="pt-2 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#141413] dark:text-[#F4F1EA]">
+              Official Channels
+            </p>
+            <SocialLinks variant="contact" />
+          </div>
         </div>
       </div>
 

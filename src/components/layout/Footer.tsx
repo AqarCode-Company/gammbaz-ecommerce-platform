@@ -5,6 +5,8 @@ import { useStore } from '../../store/useStore.ts';
 import { TRANSLATIONS } from '../../i18n/translations.ts';
 import { useFormatPrice } from '../../lib/currency.ts';
 import { CurrencyDropdown } from '../common/CurrencyDropdown.tsx';
+import { BrandLogo } from '../common/BrandLogo.tsx';
+import { SocialLinks } from '../common/SocialLinks.tsx';
 
 export function Footer() {
   const lang = useStore((s) => s.lang);
@@ -58,29 +60,15 @@ export function Footer() {
           <div className="lg:col-span-4 space-y-4">
             <Link
               to="/"
-              className="inline-block font-display text-3xl tracking-[0.14em] text-white"
+              aria-label="GAMMBAZ Home"
+              className="inline-block hover:opacity-90 transition-opacity"
             >
-              GAMMBAZ
+              <BrandLogo variant="footer" />
             </Link>
             <p className="text-sm text-[#B8B4AC] leading-relaxed max-w-sm">
               {t.intro}
             </p>
-            <div className="flex flex-wrap items-center gap-6 pt-2 text-xs text-[#D5D1C8]">
-              <a
-                href="https://www.instagram.com/gammbaz/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-white underline underline-offset-4 transition-colors"
-              >
-                Instagram (@gammbaz)
-              </a>
-              <a
-                href="mailto:operations@gammbaz.com"
-                className="hover:text-white underline underline-offset-4 transition-colors"
-              >
-                operations@gammbaz.com
-              </a>
-            </div>
+            <SocialLinks variant="footer" />
           </div>
 
           {/* Navigation Columns */}

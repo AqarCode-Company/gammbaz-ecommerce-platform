@@ -5,6 +5,7 @@ import { useStore } from '../../store/useStore.ts';
 import { TRANSLATIONS } from '../../i18n/translations.ts';
 import { Drawer } from '../ui/Drawer.tsx';
 import { CurrencyDropdown } from '../common/CurrencyDropdown.tsx';
+import { BrandLogo } from '../common/BrandLogo.tsx';
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -68,9 +69,10 @@ export function Navbar() {
             </button>
             <Link
               to="/"
-              className="font-display text-[17px] min-[390px]:text-xl sm:text-2xl xl:text-[26px] font-semibold tracking-[0.09em] sm:tracking-[0.12em] xl:tracking-[0.14em] text-[#141413] dark:text-[#F4F1EA] whitespace-nowrap shrink-0"
+              aria-label="GAMMBAZ Home"
+              className="whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
             >
-              GAMMBAZ
+              <BrandLogo variant="header" />
             </Link>
           </div>
 
@@ -165,9 +167,7 @@ export function Navbar() {
         <div className="p-6 flex flex-col justify-between gap-6 h-full overflow-y-auto">
           <div>
             <div className="flex items-center justify-between pb-5 border-b border-[#E4E2DC] dark:border-[#2D2B27]">
-              <span className="font-display text-2xl font-semibold tracking-[0.14em] text-[#141413] dark:text-[#F4F1EA]">
-                GAMMBAZ
-              </span>
+              <BrandLogo variant="drawer" />
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}

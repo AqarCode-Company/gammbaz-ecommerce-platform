@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Flame } from 'lucide-react';
+import { resolveBrandImageUrl } from '../../data/gammbazCatalog.ts';
 
 interface BrandImageProps {
   src: string;
@@ -11,8 +12,9 @@ interface BrandImageProps {
 
 export function BrandImage({ src, alt, title, className = '', eager = false }: BrandImageProps) {
   const [failed, setFailed] = useState(false);
+  const resolvedSrc = resolveBrandImageUrl(src);
 
-  if (failed || !src) {
+  if (failed || !resolvedSrc) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-[#F1F0EC] dark:bg-[#22211E] text-[#5C5A55] dark:text-[#ABA69D] p-6 text-center ${className}`}
@@ -29,7 +31,7 @@ export function BrandImage({ src, alt, title, className = '', eager = false }: B
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       loading={eager ? 'eager' : 'lazy'}
