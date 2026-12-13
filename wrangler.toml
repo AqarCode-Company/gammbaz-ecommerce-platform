@@ -8,4 +8,4 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "gammbaz-orders"
-database_id = "PENDING"
+database_id = "334ced26-6ea2-47e3-ac79-cc2d3a166e0f"
