@@ -12,6 +12,7 @@ import {
   syncUserProfile,
 } from './services/storefrontService.ts';
 import { useStore } from './store/useStore.ts';
+import { fetchLiveStock } from './services/orderApi.ts';
 import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
 import { Navbar } from './components/layout/Navbar.tsx';
 import { Footer } from './components/layout/Footer.tsx';
@@ -95,11 +96,19 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchCatalogProducts(false), fetchCollections(), fetchSiteSettings()]).then(
-      ([prods, cols, settings]) => {
-        if (active) {
-          setCatalog(prods, cols, settings);
-        }
+    Promise.all([fetchCatalogProducts(false), fetchCollections(), fetchSiteSettings(), fetchLiveStock()]).then(
+      ([prods, cols, settings, liveStock]) => {
+        if (!active) return;
+        const merged = prods.map((product) =>
+          typeof liveStock[product.id] === 'number'
+            ? {
+                ...product,
+                stock: liveStock[product.id],
+                availability: liveStock[product.id] <= 0 ? ('sold_out' as const) : product.availability,
+              }
+            : product,
+        );
+        setCatalog(merged, cols, settings);
       },
     );
 

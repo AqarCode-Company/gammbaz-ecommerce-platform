@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../../store/useStore.ts';
 import { useFormatPrice } from '../../lib/currency.ts';
-import { subscribeOrderTracking } from '../../services/storefrontService.ts';
+import { lookupOrderByContact, OrderApiError } from '../../services/orderApi.ts';
 import type { OrderStatus, OrderTrackingResult, PaymentMethod, PaymentStatus } from '../../types/ecommerce.ts';
 import { Button } from '../ui/index.ts';
 
@@ -88,10 +88,10 @@ export function OrderTrackingSection({
 }: OrderTrackingSectionProps) {
   const recentOrderNumbers = useStore((s) => s.recentOrderNumbers);
   const siteSettings = useStore((s) => s.siteSettings);
-  const authUser = useStore((s) => s.authUser);
   const { formatPrice } = useFormatPrice();
 
   const [inputNumber, setInputNumber] = useState(externalOrderNumber || '');
+  const [contact, setContact] = useState('');
   const [activeLookup, setActiveLookup] = useState(externalOrderNumber || '');
   const [refreshTick, setRefreshTick] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -115,27 +115,58 @@ export function OrderTrackingSection({
       setLoading(false);
       return;
     }
+    if (!contact.trim()) {
+      setTrackedOrder(null);
+      setLoading(false);
+      return;
+    }
 
+    let active = true;
     setLoading(true);
     setErrorMsg('');
 
-    const unsubscribe = subscribeOrderTracking(activeLookup, {
-      onData: (order) => {
-        setTrackedOrder(order);
+    lookupOrderByContact(activeLookup, contact)
+      .then((order) => {
+        if (!active) return;
+        setTrackedOrder({
+          orderNumber: order.orderNumber,
+          source: 'guest_api',
+          status: order.status,
+          paymentMethod: order.paymentMethod as OrderTrackingResult['paymentMethod'],
+          paymentStatus: order.paymentStatus,
+          city: order.city,
+          itemCount: order.itemCount,
+          totalEgp: order.totalEgp,
+          createdAtIso: order.createdAtIso,
+          updatedAtIso: order.updatedAtIso,
+          deliveryEstimate: siteSettings.deliveryEstimate,
+          items: order.items.map((item, index) => ({
+            productId: `${index}`,
+            productName: item.productName,
+            sku: '',
+            quantity: item.quantity,
+            unitPriceEgp: item.unitPriceEgp,
+          })),
+        });
         setErrorMsg('');
-        setLoading(false);
-      },
-      onError: (message) => {
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
         setTrackedOrder(null);
-        setErrorMsg(message);
-        setLoading(false);
-      },
-    });
+        setErrorMsg(
+          error instanceof OrderApiError
+            ? error.message
+            : 'We could not look up that order. Check your connection and try again.',
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     return () => {
-      unsubscribe();
+      active = false;
     };
-  }, [activeLookup, authUser?.uid, refreshTick]);
+  }, [activeLookup, contact, refreshTick, siteSettings.deliveryEstimate]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -146,12 +177,19 @@ export function OrderTrackingSection({
       setErrorMsg('Enter your order reference number (e.g. GMB-123456).');
       return;
     }
+    if (!contact.trim()) {
+      setActiveLookup('');
+      setTrackedOrder(null);
+      setErrorMsg('Enter the email or phone number you used at checkout.');
+      return;
+    }
     setActiveLookup(clean);
     setRefreshTick((t) => t + 1);
   };
 
   const handleClear = () => {
     setInputNumber('');
+    setContact('');
     setActiveLookup('');
     setTrackedOrder(null);
     setErrorMsg('');
@@ -188,7 +226,7 @@ export function OrderTrackingSection({
             Track Your Order
           </h2>
           <p className="text-sm text-[#5C5A55] dark:text-[#ABA69D] max-w-xl">
-            Enter your GAMMBAZ order number to follow live studio packing, courier dispatch, and delivery progress across Egypt.
+            Enter your order number with the email or phone you used at checkout to follow studio packing, courier dispatch and delivery across Egypt.
           </p>
         </div>
 
@@ -220,6 +258,14 @@ export function OrderTrackingSection({
               </button>
             )}
           </div>
+          <input
+            type="text"
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            placeholder="Email or phone used at checkout"
+            aria-label="Email or phone used at checkout"
+            className="w-full sm:w-auto sm:min-w-[220px] rounded-xl border border-[#E4E2DC] dark:border-[#2D2B27] bg-[#F8F8F6] dark:bg-[#111110] px-3.5 py-2.5 text-sm text-[#141413] dark:text-[#F4F1EA] placeholder:text-[#8E8A82] focus:outline-none focus:border-[#7A5C38] dark:focus:border-[#C49A6C] focus:ring-2 focus:ring-[#7A5C38]/15 dark:focus:ring-[#C49A6C]/20 transition-all"
+          />
           <Button type="submit" disabled={loading} size="md" className="shrink-0">
             {loading ? 'Checking...' : 'Track Order'}
           </Button>
