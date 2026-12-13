@@ -11,7 +11,8 @@
     "clean": "node -e \"require(\\\"node:fs\\\").rmSync(\\\"dist\\\", {recursive:true, force:true})\"",
     "typecheck": "tsc --noEmit",
     "lint:rules": "eslint firestore.rules",
-    "test": "tsx --test server/*.test.ts"
+    "test": "tsx --test server/*.test.ts tests/*.test.ts",
+    "test:orders": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

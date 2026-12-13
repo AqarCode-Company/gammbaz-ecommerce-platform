@@ -27,9 +27,9 @@ import {
   adminSaveProduct,
   adminSaveSiteSettings,
   adminSeedVerifiedCatalog,
-  adminUpdateOrder,
   fetchCatalogProducts,
 } from '../services/storefrontService.ts';
+import { adminListOrders, adminSetOrderStatus } from '../services/orderApi.ts';
 import { BRAND_IMAGES } from '../data/gammbazCatalog.ts';
 import type {
   CouponRecord,
@@ -165,13 +165,37 @@ export function AdminDashboardPage() {
   const loadAdminData = async () => {
     if (!isAdmin) return;
     try {
-      const [allProds, allOrders, allCoupons] = await Promise.all([
+      const [allProds, apiOrders, allCoupons] = await Promise.all([
         fetchCatalogProducts(true),
-        adminFetchAllOrders(),
+        adminListOrders().catch(() => null),
         adminFetchCoupons(),
       ]);
       setCatalog(allProds, collections, siteSettings);
-      setOrders(allOrders);
+      if (apiOrders) {
+        setOrders(
+          apiOrders.map((order) => ({
+            id: order.orderNumber,
+            orderNumber: order.orderNumber,
+            userId: 'guest',
+            customerName: order.customerName,
+            customerEmail: order.customerEmail,
+            customerPhone: order.customerPhone,
+            city: order.city,
+            address: '',
+            paymentMethod: 'cod',
+            paymentStatus: order.paymentStatus,
+            status: order.status,
+            subtotalEgp: order.totalEgp,
+            shippingFeeEgp: 0,
+            discountEgp: 0,
+            totalEgp: order.totalEgp,
+            itemCount: order.itemCount,
+            createdAtIso: order.createdAtIso,
+          })),
+        );
+      } else {
+        setOrders(await adminFetchAllOrders());
+      }
       setCoupons(allCoupons);
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Unable to load admin records.');
@@ -467,7 +491,7 @@ export function AdminDashboardPage() {
     paymentStatus: PaymentStatus,
   ) => {
     try {
-      await adminUpdateOrder(orderId, status, paymentStatus);
+      await adminSetOrderStatus(orderId, status, paymentStatus);
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status, paymentStatus } : o)),
       );
