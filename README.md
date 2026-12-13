@@ -40,6 +40,6 @@ By default, the preview uses the bundled catalog. No Firebase or payment key is 
 
 ## Orders (cash on delivery)
 
-Checkout posts to Pages Functions under `functions/`, which price the cart from the same catalog the storefront uses, reserve stock in Firestore atomically and store the order. Customers pay the courier; no payment gateway is involved. Order status is visible with the order number plus the email or phone used at checkout, and the studio manages fulfilment from the admin screen.
+Checkout posts to Pages Functions under `functions/`, which price the cart from the same catalog the storefront uses, reserve stock in Cloudflare D1 in a single transaction and store the order. Customers pay the courier; no payment gateway is involved. Order status is visible with the order number plus the email or phone used at checkout, and the studio manages fulfilment from the admin screen.
 
-Configuration, endpoints and the Firestore layout are documented in [docs/order-backend.md](docs/order-backend.md). Required environment variables: `FIREBASE_SERVICE_ACCOUNT`, optionally `FIREBASE_PROJECT_ID` and `ADMIN_EMAILS`.
+Setup, endpoints and the table layout are documented in [docs/order-backend.md](docs/order-backend.md). Required: a D1 binding named `DB`, plus `FIREBASE_PROJECT_ID` and `ADMIN_EMAILS` for the admin screen.

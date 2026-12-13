@@ -1,0 +1,20 @@
+name = "gammbaz-ecommerce-platform"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-01-01"
+
+# Orders and stock live in D1 (SQLite). Create it once with:
+#   wrangler d1 create gammbaz-orders
+# then paste the returned database_id here and apply schema.sql.
+[[d1_databases]]
+binding = "DB"
+database_name = "gammbaz-orders"
+database_id = "334ced26-6ea2-47e3-ac79-cc2d3a166e0f"
+
+[vars]
+# Public Firebase Web config: these values are shipped to the browser by design.
+VITE_FIREBASE_API_KEY = "AIzaSyD2ilPFyJoFNIBj_fkun9C0VH-FSLs2R60"
+VITE_FIREBASE_AUTH_DOMAIN = "gammbaz-ecommerce.firebaseapp.com"
+VITE_FIREBASE_PROJECT_ID = "gammbaz-ecommerce"
+VITE_FIREBASE_APP_ID = "1:399689468920:web:24d00e12bc89de6dbd240d"
+FIREBASE_PROJECT_ID = "gammbaz-ecommerce"
+ADMIN_EMAILS = "aqarcodecompany@gmail.com"

@@ -1,7 +1,7 @@
 import type { PagesFunction } from '../../../_lib/pages.ts';
-import { isOrderStatus, isPaymentStatus, updateOrderStatus } from '../../../_lib/orderService.ts';
+import { isOrderStatus, isPaymentStatus, updateOrderStatus } from '../../../_lib/orderStoreD1.ts';
 import { OrderValidationError } from '../../../_lib/orderLogic.ts';
-import { failure, getStore, json, requireAdmin, type Env } from '../../../_lib/runtime.ts';
+import { failure, getDb, json, requireAdmin, type Env } from '../../../_lib/runtime.ts';
 
 export const onRequestPatch: PagesFunction<Env> = async ({ params, request, env }) => {
   const orderNumber = typeof params.orderNumber === 'string' ? params.orderNumber : '';
@@ -18,12 +18,12 @@ export const onRequestPatch: PagesFunction<Env> = async ({ params, request, env 
   }
 
   try {
-    const store = getStore(env);
-    const admin = await requireAdmin(request, env, store);
+    const db = getDb(env);
+    const admin = await requireAdmin(request, env);
     if (admin instanceof Response) return admin;
 
     const result = await updateOrderStatus({
-      store,
+      db,
       orderNumber,
       status: payload.status,
       paymentStatus: payload.paymentStatus,
