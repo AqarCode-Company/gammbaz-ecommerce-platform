@@ -7,7 +7,7 @@ import {
   submitProductReview,
   toggleWishlistFirestore,
 } from '../services/storefrontService.ts';
-import { signInWithGoogle } from '../lib/firebase.ts';
+import { firebaseConfigured, signInWithGoogle } from '../lib/firebase.ts';
 import { useFormatPrice } from '../lib/currency.ts';
 import type { ReviewRecord } from '../types/ecommerce.ts';
 import { BrandImage } from '../components/common/BrandImage.tsx';
@@ -102,15 +102,14 @@ export function ProductDetailPage() {
     setSubmittingReview(true);
     setReviewFeedback('');
     try {
-      const created = await submitProductReview({
+      await submitProductReview({
         productId: product.id,
         authorName: authUser.displayName || 'GAMMBAZ Customer',
         rating,
         comment: comment.trim(),
       });
-      setReviews((prev) => [created, ...prev]);
       setComment('');
-      setReviewFeedback('Thank you. Your review has been published.');
+      setReviewFeedback('Thank you. Your review was submitted for moderation.');
     } catch (err) {
       setReviewFeedback(err instanceof Error ? err.message : 'Unable to save review.');
     } finally {
@@ -308,7 +307,7 @@ export function ProductDetailPage() {
             Genuine notes shared by verified GAMMBAZ customers. Share your experience with {product.name}.
           </p>
 
-          <form
+          {firebaseConfigured && <form
             onSubmit={handleReviewSubmit}
             className="rounded-2xl bg-white dark:bg-[#191816] border border-[#E4E2DC] dark:border-[#2D2B27] shadow-2xs p-6 space-y-4"
           >
@@ -346,15 +345,15 @@ export function ProductDetailPage() {
             <Button type="submit" disabled={submittingReview} className="w-full">
               {authUser
                 ? submittingReview
-                  ? 'Publishing...'
-                  : 'Publish Review'
+                  ? 'Submitting...'
+                  : 'Submit Review'
                 : 'Sign In with Google to Review'}
             </Button>
 
             {reviewFeedback && (
               <p className="text-xs text-[#5C5A55] dark:text-[#ABA69D]">{reviewFeedback}</p>
             )}
-          </form>
+          </form>}
         </div>
 
         <div className="lg:col-span-7 space-y-4">

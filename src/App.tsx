@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig, motion } from 'motion/react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from './lib/firebase.ts';
+import { auth, firebaseConfigured } from './lib/firebase.ts';
 import {
   checkIsAdmin,
   fetchCatalogProducts,
@@ -20,17 +20,19 @@ import { QuickViewModal } from './components/product/QuickViewModal.tsx';
 import { SearchModal } from './components/search/SearchModal.tsx';
 import { CookieConsentModal } from './components/common/CookieConsentModal.tsx';
 import { HomePage } from './pages/HomePage.tsx';
-import { ShopPage } from './pages/ShopPage.tsx';
-import { CollectionsPage } from './pages/CollectionsPage.tsx';
-import { ProductDetailPage } from './pages/ProductDetailPage.tsx';
-import { CartPage } from './pages/CartPage.tsx';
-import { CheckoutPage } from './pages/CheckoutPage.tsx';
-import { AccountPage } from './pages/AccountPage.tsx';
-import { AboutPage } from './pages/AboutPage.tsx';
-import { FaqPage } from './pages/FaqPage.tsx';
-import { ContactPage } from './pages/ContactPage.tsx';
-import { PoliciesPage } from './pages/PoliciesPage.tsx';
-import { AdminDashboardPage } from './pages/AdminDashboardPage.tsx';
+import { PreviewNotice } from './components/common/PreviewNotice.tsx';
+
+const ShopPage = lazy(() => import('./pages/ShopPage.tsx').then((m) => ({ default: m.ShopPage })));
+const CollectionsPage = lazy(() => import('./pages/CollectionsPage.tsx').then((m) => ({ default: m.CollectionsPage })));
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.tsx').then((m) => ({ default: m.ProductDetailPage })));
+const CartPage = lazy(() => import('./pages/CartPage.tsx').then((m) => ({ default: m.CartPage })));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage.tsx').then((m) => ({ default: m.CheckoutPage })));
+const AccountPage = lazy(() => import('./pages/AccountPage.tsx').then((m) => ({ default: m.AccountPage })));
+const AboutPage = lazy(() => import('./pages/AboutPage.tsx').then((m) => ({ default: m.AboutPage })));
+const FaqPage = lazy(() => import('./pages/FaqPage.tsx').then((m) => ({ default: m.FaqPage })));
+const ContactPage = lazy(() => import('./pages/ContactPage.tsx').then((m) => ({ default: m.ContactPage })));
+const PoliciesPage = lazy(() => import('./pages/PoliciesPage.tsx').then((m) => ({ default: m.PoliciesPage })));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage.tsx').then((m) => ({ default: m.AdminDashboardPage })));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -51,22 +53,24 @@ function AnimatedMainRoutes() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       >
-        <Routes location={location}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/shop" element={<ShopPage />} />
-          <Route path="/collections" element={<CollectionsPage />} />
-          <Route path="/collections/:slug" element={<CollectionsPage />} />
-          <Route path="/products/:slug" element={<ProductDetailPage />} />
-          <Route path="/cart" element={<CartPage />} />
-          <Route path="/checkout" element={<CheckoutPage />} />
-          <Route path="/account" element={<AccountPage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/faq" element={<FaqPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/policies" element={<PoliciesPage />} />
-          <Route path="/admin" element={<AdminDashboardPage />} />
-          <Route path="*" element={<HomePage />} />
-        </Routes>
+        <Suspense fallback={<p className="p-8" role="status">Loading…</p>}>
+          <Routes location={location}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/shop" element={<ShopPage />} />
+            <Route path="/collections" element={<CollectionsPage />} />
+            <Route path="/collections/:slug" element={<CollectionsPage />} />
+            <Route path="/products/:slug" element={<ProductDetailPage />} />
+            <Route path="/cart" element={<CartPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/account" element={firebaseConfigured ? <AccountPage /> : <PreviewNotice feature="Customer accounts" />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/faq" element={<FaqPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/policies" element={<PoliciesPage />} />
+            <Route path="/admin" element={firebaseConfigured ? <AdminDashboardPage /> : <PreviewNotice feature="Studio admin" />} />
+            <Route path="*" element={<HomePage />} />
+          </Routes>
+        </Suspense>
       </motion.div>
     </main>
   );
@@ -120,6 +124,10 @@ export default function App() {
         // Keep safe fallback rate in store
       });
 
+    if (!auth) {
+      setAuthState({ user: null, authReady: true, isAdmin: false, profile: null });
+      return () => { active = false; };
+    }
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!active) return;
       if (!user) {
@@ -128,16 +136,14 @@ export default function App() {
       }
 
       const [adminFlag, profile, wishlist] = await Promise.all([
-        checkIsAdmin(user.uid, user.email, user.emailVerified),
+        checkIsAdmin(user.uid, user.emailVerified),
         syncUserProfile().catch(() => null),
         fetchUserWishlistIds().catch(() => []),
       ]);
 
-      if (active) {
+      if (active && auth?.currentUser?.uid === user.uid) {
         setAuthState({ user, authReady: true, isAdmin: adminFlag, profile });
-        if (wishlist.length > 0) {
-          setWishlistIds(wishlist);
-        }
+        setWishlistIds(wishlist);
       }
     });
 
@@ -145,7 +151,7 @@ export default function App() {
       active = false;
       unsubscribe();
     };
-  }, [setCatalog, setAuthState, setWishlistIds]);
+  }, [setCatalog, setAuthState, setWishlistIds, setExchangeRate]);
 
   return (
     <ErrorBoundary>

@@ -240,7 +240,7 @@ export function CartPage() {
             to="/checkout"
             className="w-full py-3.5 rounded-xl bg-[#141413] dark:bg-[#F4F1EA] text-white dark:text-[#141413] text-xs font-medium uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs hover:bg-[#7A5C38] dark:hover:bg-[#C49A6C] transition-colors"
           >
-            <span>Proceed to Checkout</span>
+            <span>Preview Checkout</span>
             <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
           </Link>
         </div>
