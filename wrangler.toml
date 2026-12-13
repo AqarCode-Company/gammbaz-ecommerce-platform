@@ -9,3 +9,7 @@ compatibility_date = "2026-01-01"
 binding = "DB"
 database_name = "gammbaz-orders"
 database_id = "334ced26-6ea2-47e3-ac79-cc2d3a166e0f"
+
+[vars]
+FIREBASE_PROJECT_ID = "gammbaz-ecommerce"
+ADMIN_EMAILS = "aqarcodecompany@gmail.com"
