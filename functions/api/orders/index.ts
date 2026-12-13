@@ -1,8 +1,8 @@
 import type { PagesFunction } from '../../_lib/pages.ts';
 import { INITIAL_COUPONS, INITIAL_PRODUCTS, INITIAL_SITE_SETTINGS } from '../../../src/data/gammbazCatalog.ts';
-import { createOrder } from '../../_lib/orderService.ts';
+import { createOrder } from '../../_lib/orderStoreD1.ts';
 import { OrderValidationError } from '../../_lib/orderLogic.ts';
-import { failure, getStore, json, type Env } from '../../_lib/runtime.ts';
+import { failure, getDb, json, type Env } from '../../_lib/runtime.ts';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   let body: unknown;
@@ -18,9 +18,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   try {
-    const store = getStore(env);
+    const db = getDb(env);
     const created = await createOrder({
-      store,
+      db,
       input: {
         customer: payload.customer as Record<string, string>,
         items: payload.items,

@@ -1,0 +1,11 @@
+name = "gammbaz-ecommerce-platform"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-01-01"
+
+# Orders and stock live in D1 (SQLite). Create it once with:
+#   wrangler d1 create gammbaz-orders
+# then paste the returned database_id here and apply schema.sql.
+[[d1_databases]]
+binding = "DB"
+database_name = "gammbaz-orders"
+database_id = "PENDING"
